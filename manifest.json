@@ -1,0 +1,9 @@
+{
+  "name":"F1 2027 — расписание и таблицы",
+  "short_name":"F1 2027",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#101114",
+  "theme_color":"#e10600"
+}
