@@ -1,0 +1,89 @@
+!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e10600"><meta name="description" content="Календарь, расписание сессий и таблицы Формулы-1 2027">
+<link rel="manifest" href="manifest.json"><title>F1 2027</title>
+<style>
+:root{color-scheme:dark;--red:#e10600;--bg:#101114;--panel:#1b1d22;--muted:#a9abb2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(120deg,#e10600,#850000);padding:22px 18px 18px}
+h1{margin:0;font-size:26px;letter-spacing:1px}header p{margin:5px 0 0;color:#ffe1e1}
+nav{display:flex;gap:8px;padding:12px;position:sticky;top:0;background:#101114;z-index:2;overflow:auto}
+nav button,.refresh{border:0;border-radius:10px;padding:11px 14px;background:#292b31;color:white;font-weight:650;white-space:nowrap}
+nav button.active,.refresh{background:var(--red)}
+main{padding:0 12px 28px;max-width:760px;margin:auto}.panel{background:var(--panel);border:1px solid #30323a;border-radius:14px;padding:15px;margin:0 0 12px}
+h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}
+.race{padding:13px 0;border-bottom:1px solid #34363c}.race:last-child{border:0}
+.racehead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.rname{font-weight:750}.date{white-space:nowrap;color:#ddd;text-align:right;font-size:13px}
+.tag{color:#ff7777;font-size:12px;margin-top:3px}.sessions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.session{background:#24262c;border-radius:9px;padding:8px 10px;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.session b{color:#fff;font-variant-numeric:tabular-nums}.session span{color:#bbb}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 6px;border-bottom:1px solid #34363c}th{color:#aaa;font-weight:600}td:last-child,th:last-child{text-align:right}
+.hidden{display:none}.note{font-size:12px;color:var(--muted);line-height:1.5}.refresh{width:100%;margin-top:10px}.status{font-size:12px;color:#bbb;margin-top:8px}
+a{color:#ff7777}.timezone{font-size:12px;color:#ffe1e1;margin-top:7px}
+@media(max-width:420px){.sessions{grid-template-columns:1fr}.date{font-size:12px}}
+</style></head>
+<body>
+<header><h1>🏁 FORMULA 1</h1><p>Сезон 2027 · календарь и чемпионат</p><div class="timezone">Все времена сессий — московское время (МСК, UTC+3)</div></header>
+<nav><button class="active" data-tab="calendar">Расписание</button><button data-tab="drivers">Пилоты</button><button data-tab="teams">Команды</button></nav>
+<main>
+<section id="calendar"><div class="panel"><h2>Календарь и расписание 2027</h2><div id="races"></div>
+<p class="note">Время начала сессий переведено из местного времени трассы в московское автоматически. Расписание может быть изменено организаторами.</p>
+<a href="https://www.formula1.com/en/racing/2027" target="_blank" rel="noopener">Официальный календарь F1 ↗</a></div></section>
+<section id="drivers" class="hidden"><div class="panel"><h2>Зачёт пилотов</h2><div id="driverTable" class="muted">Загрузка результатов…</div><button class="refresh" onclick="loadStandings()">Обновить таблицу</button><div class="status" id="driverStatus"></div></div></section>
+<section id="teams" class="hidden"><div class="panel"><h2>Кубок конструкторов</h2><div id="teamTable" class="muted">Загрузка результатов…</div><button class="refresh" onclick="loadStandings()">Обновить таблицу</button><div class="status" id="teamStatus"></div></div></section>
+<p class="note">Таблицы очков подключаются к открытому API Jolpica. До первой гонки сезона официальных очков ещё не будет.</p>
+</main>
+<script>
+const races=[
+{name:"Бахрейн",dates:"12–14 марта",tz:"Asia/Bahrain",sprint:true,s:[["2027-03-12","Свободная практика 1","14:30"],["2027-03-12","Квалификация спринта","18:30"],["2027-03-13","Спринт","15:00"],["2027-03-13","Квалификация","19:00"],["2027-03-14","Гонка","18:00"]]},
+{name:"Саудовская Аравия",dates:"19–21 марта",tz:"Asia/Riyadh",s:[["2027-03-19","Свободная практика 1","16:30"],["2027-03-19","Свободная практика 2","20:00"],["2027-03-20","Свободная практика 3","16:30"],["2027-03-20","Квалификация","20:00"],["2027-03-21","Гонка","21:00"]]},
+{name:"Австралия",dates:"2–4 апреля",tz:"Australia/Melbourne",sprint:true,s:[["2027-04-02","Свободная практика 1","12:30"],["2027-04-02","Квалификация спринта","16:30"],["2027-04-03","Спринт","12:00"],["2027-04-03","Квалификация","16:00"],["2027-04-04","Гонка","15:00"]]},
+{name:"Япония",dates:"9–11 апреля",tz:"Asia/Tokyo",sprint:true,s:[["2027-04-09","Свободная практика 1","11:30"],["2027-04-09","Квалификация спринта","15:30"],["2027-04-10","Спринт","11:00"],["2027-04-10","Квалификация","15:00"],["2027-04-11","Гонка","15:00"]]},
+{name:"Китай",dates:"16–18 апреля",tz:"Asia/Shanghai",s:[["2027-04-16","Свободная практика 1","13:30"],["2027-04-16","Свободная практика 2","17:00"],["2027-04-17","Свободная практика 3","12:30"],["2027-04-17","Квалификация","16:00"],["2027-04-18","Гонка","15:00"]]},
+{name:"Майами",dates:"30 апреля – 2 мая",tz:"America/New_York",s:[["2027-04-30","Свободная практика 1","13:30"],["2027-04-30","Свободная практика 2","17:00"],["2027-05-01","Свободная практика 3","12:30"],["2027-05-01","Квалификация","16:00"],["2027-05-02","Гонка","16:00"]]},
+{name:"Канада",dates:"21–23 мая",tz:"America/Toronto",sprint:true,s:[["2027-05-21","Свободная практика 1","12:30"],["2027-05-21","Квалификация спринта","16:30"],["2027-05-22","Спринт","12:00"],["2027-05-22","Квалификация","16:00"],["2027-05-23","Гонка","15:00"]]},
+{name:"Монако",dates:"4–6 июня",tz:"Europe/Monaco",sprint:true,s:[["2027-06-04","Свободная практика 1","12:30"],["2027-06-04","Квалификация спринта","16:30"],["2027-06-05","Спринт","12:00"],["2027-06-05","Квалификация","16:00"],["2027-06-06","Гонка","15:00"]]},
+{name:"Португалия",dates:"18–20 июня",tz:"Europe/Lisbon",s:[["2027-06-18","Свободная практика 1","13:30"],["2027-06-18","Свободная практика 2","17:00"],["2027-06-19","Свободная практика 3","12:30"],["2027-06-19","Квалификация","16:00"],["2027-06-20","Гонка","15:00"]]},
+{name:"Великобритания",dates:"2–4 июля",tz:"Europe/London",sprint:true,s:[["2027-07-02","Свободная практика 1","12:30"],["2027-07-02","Квалификация спринта","16:30"],["2027-07-03","Спринт","12:00"],["2027-07-03","Квалификация","16:00"],["2027-07-04","Гонка","15:00"]]},
+{name:"Австрия",dates:"9–11 июля",tz:"Europe/Vienna",s:[["2027-07-09","Свободная практика 1","13:30"],["2027-07-09","Свободная практика 2","17:00"],["2027-07-10","Свободная практика 3","12:30"],["2027-07-10","Квалификация","16:00"],["2027-07-11","Гонка","15:00"]]},
+{name:"Бельгия",dates:"23–25 июля",tz:"Europe/Brussels",s:[["2027-07-23","Свободная практика 1","13:30"],["2027-07-23","Свободная практика 2","17:00"],["2027-07-24","Свободная практика 3","12:30"],["2027-07-24","Квалификация","16:00"],["2027-07-25","Гонка","15:00"]]},
+{name:"Венгрия",dates:"30 июля – 1 августа",tz:"Europe/Budapest",s:[["2027-07-30","Свободная практика 1","13:30"],["2027-07-30","Свободная практика 2","17:00"],["2027-07-31","Свободная практика 3","12:30"],["2027-07-31","Квалификация","16:00"],["2027-08-01","Гонка","15:00"]]},
+{name:"Италия",dates:"3–5 сентября",tz:"Europe/Rome",sprint:true,s:[["2027-09-03","Свободная практика 1","12:30"],["2027-09-03","Квалификация спринта","16:30"],["2027-09-04","Спринт","12:00"],["2027-09-04","Квалификация","16:00"],["2027-09-05","Гонка","15:00"]]},
+{name:"Испания (Мадрид)",dates:"10–12 сентября",tz:"Europe/Madrid",s:[["2027-09-10","Свободная практика 1","13:30"],["2027-09-10","Свободная практика 2","17:00"],["2027-09-11","Свободная практика 3","12:30"],["2027-09-11","Квалификация","16:00"],["2027-09-12","Гонка","15:00"]]},
+{name:"Азербайджан",dates:"24–26 сентября",tz:"Asia/Baku",s:[["2027-09-24","Свободная практика 1","12:30"],["2027-09-24","Свободная практика 2","16:00"],["2027-09-25","Свободная практика 3","12:30"],["2027-09-25","Квалификация","16:00"],["2027-09-26","Гонка","15:00"]]},
+{name:"Турция",dates:"1–3 октября",tz:"Europe/Istanbul",s:[["2027-10-01","Свободная практика 1","13:30"],["2027-10-01","Свободная практика 2","17:00"],["2027-10-02","Свободная практика 3","12:30"],["2027-10-02","Квалификация","16:00"],["2027-10-03","Гонка","15:00"]]},
+{name:"Сингапур",dates:"8–10 октября",tz:"Asia/Singapore",s:[["2027-10-08","Свободная практика 1","17:30"],["2027-10-08","Свободная практика 2","21:00"],["2027-10-09","Свободная практика 3","17:30"],["2027-10-09","Квалификация","21:00"],["2027-10-10","Гонка","20:00"]]},
+{name:"США (Остин)",dates:"22–24 октября",tz:"America/Chicago",s:[["2027-10-22","Свободная практика 1","12:30"],["2027-10-22","Свободная практика 2","16:00"],["2027-10-23","Свободная практика 3","12:30"],["2027-10-23","Квалификация","16:00"],["2027-10-24","Гонка","15:00"]]},
+{name:"Мексика",dates:"29–31 октября",tz:"America/Mexico_City",s:[["2027-10-29","Свободная практика 1","11:30"],["2027-10-29","Свободная практика 2","15:00"],["2027-10-30","Свободная практика 3","11:30"],["2027-10-30","Квалификация","15:00"],["2027-10-31","Гонка","14:00"]]},
+{name:"Бразилия",dates:"5–7 ноября",tz:"America/Sao_Paulo",sprint:true,s:[["2027-11-05","Свободная практика 1","11:30"],["2027-11-05","Квалификация спринта","15:30"],["2027-11-06","Спринт","11:00"],["2027-11-06","Квалификация","15:00"],["2027-11-07","Гонка","14:00"]]},
+{name:"Лас-Вегас",dates:"18–20 ноября",tz:"America/Los_Angeles",s:[["2027-11-18","Свободная практика 1","16:30"],["2027-11-18","Свободная практика 2","20:00"],["2027-11-19","Свободная практика 3","16:30"],["2027-11-19","Квалификация","20:00"],["2027-11-20","Гонка","20:00"]]},
+{name:"Катар",dates:"3–5 декабря",tz:"Asia/Qatar",sprint:true,s:[["2027-12-03","Свободная практика 1","16:30"],["2027-12-03","Квалификация спринта","20:30"],["2027-12-04","Спринт","17:00"],["2027-12-04","Квалификация","21:00"],["2027-12-05","Гонка","19:00"]]},
+{name:"Абу-Даби",dates:"10–12 декабря",tz:"Asia/Dubai",sprint:true,s:[["2027-12-10","Свободная практика 1","13:30"],["2027-12-10","Квалификация спринта","17:30"],["2027-12-11","Спринт","14:00"],["2027-12-11","Квалификация","18:00"],["2027-12-12","Гонка","17:00"]]}
+];
+const mskDateTime=(date,time,tz)=>{
+ const [y,m,d]=date.split("-").map(Number),[hh,mm]=time.split(":").map(Number);
+ const target=Date.UTC(y,m-1,d,hh,mm);
+ const parts=new Intl.DateTimeFormat("en-GB",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(target));
+ const get=k=>Number(parts.find(p=>p.type===k).value);
+ const represented=Date.UTC(get("year"),get("month")-1,get("day"),get("hour"),get("minute"));
+ const offset=represented-target;
+ const msk=new Date(target-offset+3*3600000);
+ return {date:msk.toLocaleDateString("ru-RU",{day:"numeric",month:"short",timeZone:"UTC"}),time:msk.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",timeZone:"UTC"})};
+};
+document.getElementById("races").innerHTML=races.map((r,i)=>`<article class="race"><div class="racehead"><div><div class="rname">${i+1}. ${r.name}</div>${r.sprint?'<div class="tag">⚡ Спринтерский уик-энд</div>':''}</div><div class="date">${r.dates}</div></div><div class="sessions">${r.s.map(x=>{const t=mskDateTime(x[0],x[2],r.tz);return `<div class="session"><span>${x[1]} · ${t.date}</span><b>${t.time} МСК</b></div>`}).join("")}</div></article>`).join("");
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));["calendar","drivers","teams"].forEach(id=>document.getElementById(id).classList.toggle("hidden",id!==b.dataset.tab));if(b.dataset.tab!=="calendar")loadStandings()});
+function table(rows,kind){if(!rows.length)return '<p class="muted">Пока нет опубликованных результатов сезона 2027. Таблица заполнится после начала чемпионата.</p>';return `<table><thead><tr><th>#</th><th>${kind==="drivers"?"Пилот":"Команда"}</th><th>Очки</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td>${x.name}</td><td>${x.points}</td></tr>`).join("")}</tbody></table>`}
+async function loadStandings(){
+ const d=document.getElementById("driverTable"),t=document.getElementById("teamTable");
+ try{
+ const [dr,tr]=await Promise.all([fetch("https://api.jolpi.ca/ergast/f1/2027/driverStandings/").then(r=>r.json()),fetch("https://api.jolpi.ca/ergast/f1/2027/constructorStandings/").then(r=>r.json())]);
+ const ds=dr.MRData.StandingsTable.StandingsLists[0]?.DriverStandings||[],ts=tr.MRData.StandingsTable.StandingsLists[0]?.ConstructorStandings||[];
+ d.innerHTML=table(ds.map(x=>({name:x.Driver.givenName+" "+x.Driver.familyName,points:x.points})),"drivers");
+ t.innerHTML=table(ts.map(x=>({name:x.Constructor.name,points:x.points})),"teams");
+ document.getElementById("driverStatus").textContent="Источник: Jolpica API";document.getElementById("teamStatus").textContent="Источник: Jolpica API";
+ }catch(e){d.textContent="Не удалось загрузить таблицу. Проверь интернет и нажми «Обновить».";t.textContent="Не удалось загрузить таблицу. Проверь интернет и нажми «Обновить»."}
+}
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script></body></html>
